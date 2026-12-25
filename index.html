@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>POS Kasir Online</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            primary: {
+              50: '#EFF6FF',
+              100: '#DBEAFE',
+              500: '#3B82F6',
+              600: '#2563EB',
+              700: '#1D4ED8',
+            },
+            surface: '#F8FAFC',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- FontAwesome Icons CDN -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  />
+
+  <style>
+    body {
+      background-color: #F8FAFC;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Scrollbar rapi */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Animasi item masuk ke keranjang */
+    @keyframes slideInRight {
+      from {
+        opacity: 0;
+        transform: translateX(16px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+    .cart-item-enter {
+      animation: slideInRight 0.22s ease-out forwards;
+    }
+
+    /* Animasi pop modal */
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: scale(0.96) translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .modal-pop {
+      animation: modalPop 0.2s ease-out forwards;
+    }
+
+    /* CSS khusus cetak struk (58mm / 80mm thermal) */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #printArea,
+      #printArea * {
+        visibility: visible !important;
+      }
+      #printArea {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 58mm !important; /* Otomatis mengikuti lebar printer */
+        padding: 2mm !important;
+        margin: 0 !important;
+        background: #FFFFFF !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+        border: none !important;
+        font-family: 'Courier New', Courier, monospace !important;
+        font-size: 11px !important;
+        line-height: 1.35 !important;
+      }
+      #printArea.struk-80mm {
+        width: 80mm !important;
+        font-size: 12px !important;
+      }
+      @page {
+        margin: 0;
+        size: auto;
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased overflow-hidden h-screen">
+
+  <!-- ========================================================= -->
+  <!-- TOAST NOTIFICATION -->
+  <!-- ========================================================= -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ========================================================= -->
+  <!-- LOADING OVERLAY GLOBAL -->
+  <!-- ========================================================= -->
+  <div id="globalLoader" class="hidden fixed inset-0 z-[90] bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center">
+    <div class="bg-white px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3">
+      <i class="fa-solid fa-circle-notch fa-spin text-primary-600 text-xl"></i>
+      <span id="globalLoaderText" class="text-sm font-semibold text-slate-700">Memuat data...</span>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- HALAMAN 1: LOGIN PIN KASIR -->
+  <!-- ========================================================= -->
+  <div id="loginScreen" class="fixed inset-0 z-50 bg-slate-100 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-xl border border-slate-200/70 p-7 modal-pop">
+      <div class="text-center mb-6">
+        <div class="w-14 h-14 bg-primary-600 text-white rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-lg shadow-blue-500/30">
+          <i class="fa-solid fa-cash-register text-2xl"></i>
+        </div>
+        <h1 id="loginStoreName" class="text-xl font-bold text-slate-900">POS Kasir Online</h1>
+        <p class="text-xs text-slate-500 mt-1">Masukkan PIN untuk membuka kasir</p>
+      </div>
+
+      <!-- Indikator PIN -->
+      <div class="flex justify-center gap-3 mb-5" id="pinDots">
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-slate-300 transition-all"></span>
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-slate-300 transition-all"></span>
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-slate-300 transition-all"></span>
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-slate-300 transition-all"></span>
+      </div>
+      <p id="loginError" class="text-center text-xs text-rose-600 font-medium h-4 mb-3"></p>
+
+      <!-- Numpad -->
+      <div class="grid grid-cols-3 gap-2.5 mb-4">
+        <button type="button" data-pin="1" class="pin-btn h-14 rounded-2xl bg-slate-50 hover:bg-primary-50 active:scale-95 text-lg font-semibold text-slate-800 border border-slate-200/80 transition">1</button>
+        <button type="button" data-pin="2" class="pin-btn h-14 rounded-2xl bg-slate-50 hover:bg-primary-50 active:scale-95 text-lg font-semibold text-slate-800 border border-slate-200/80 transition">2</button>
+        <button type="button" data-pin="3" class="pin-btn h-14 rounded-2xl bg-slate-50 hover:bg-primary-50 active:scale-95 text-lg font-semibold text-slate-800 border border-slate-200/80 transition">3</button>
+        <button type="button" data-pin="4" class="pin-btn h-14 rounded-2xl bg-slate-50 hover:bg-primary-50 active:scale-95 text-lg font-semibold text-slate-800 border border-slate-200/80 transition">4</button>
+        <button type="button" data-pin="5" class="pin-btn h-14 rounded-2xl bg-slate-50 hover:bg-primary-50 active:scale-95 text-lg font-semibold text-slate-800 border border-slate-200/80 transition">5</button>
+        <button type="button" data-pin="6" class="pin-btn h-14 rounded-2xl bg-slate-50 hover:bg-primary-50 active:scale-95 text-lg font-semibold text-slate-800 border border-slate-200/80 transition">6</button>
+        <button type="button" data-pin="7" class="pin-btn h-14 rounded-2xl bg-slate-50 hover:bg-primary-50 active:scale-95 text-lg font-semibold text-slate-800 border border-slate-200/80 transition">7</button>
+        <button type="button" data-pin="8" class="pin-btn h-14 rounded-2xl bg-slate-50 hover:bg-primary-50 active:scale-95 text-lg font-semibold text-slate-800 border border-slate-200/80 transition">8</button>
+        <button type="button" data-pin="9" class="pin-btn h-14 rounded-2xl bg-slate-50 hover:bg-primary-50 active:scale-95 text-lg font-semibold text-slate-800 border border-slate-200/80 transition">9</button>
+        <button type="button" id="pinClearBtn" class="h-14 rounded-2xl bg-rose-50 hover:bg-rose-100 active:scale-95 text-sm font-semibold text-rose-600 border border-rose-100 transition">C</button>
+        <button type="button" data-pin="0" class="pin-btn h-14 rounded-2xl bg-slate-50 hover:bg-primary-50 active:scale-95 text-lg font-semibold text-slate-800 border border-slate-200/80 transition">0</button>
+        <button type="button" id="pinBackspaceBtn" class="h-14 rounded-2xl bg-slate-50 hover:bg-slate-200 active:scale-95 text-slate-600 border border-slate-200/80 transition">
+          <i class="fa-solid fa-delete-left"></i>
+        </button>
+      </div>
+
+      <button type="button" id="loginSubmitBtn" class="w-full py-3 rounded-2xl bg-primary-600 hover:bg-primary-700 active:scale-[0.98] text-white font-semibold shadow-md shadow-blue-500/25 transition">
+        Masuk Kasir
+      </button>
+
+      <div class="mt-4 text-center">
+        <button type="button" id="bypassLoginBtn" class="text-xs text-slate-400 hover:text-primary-600 underline underline-offset-2 transition">
+          Masuk Cepat (Bypass Kasir)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- HALAMAN 2: DASHBOARD KASIR UTAMA (SPLIT SCREEN) -->
+  <!-- ========================================================= -->
+  <div id="appScreen" class="hidden h-screen flex flex-col">
+
+    <!-- TOP NAVBAR -->
+    <header class="h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between shrink-0 z-20">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-primary-600 text-white rounded-xl flex items-center justify-center shadow-sm">
+          <i class="fa-solid fa-cash-register text-lg"></i>
+        </div>
+        <div>
+          <h1 id="headerStoreName" class="font-bold text-slate-900 leading-tight text-sm lg:text-base">POS Kasir Online</h1>
+          <div class="flex items-center gap-2 text-xs text-slate-500">
+            <span id="connectionDot" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="activeUserLabel">Kasir</span>
+            <span class="text-slate-300">•</span>
+            <span id="liveClock">--:--</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnConnectPrinter" title="Hubungkan Printer Thermal Bluetooth" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-primary-50 hover:text-primary-600 active:scale-95 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-print"></i>
+          <span id="printerStatusLabel" class="hidden sm:inline">Printer</span>
+        </button>
+        <button id="btnSyncData" title="Sinkronkan ulang dari Google Sheets" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 active:scale-95 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-rotate"></i>
+          <span class="hidden sm:inline">Sync</span>
+        </button>
+        <button id="btnOpenProducts" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-primary-50 hover:text-primary-600 active:scale-95 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-boxes-stacked"></i>
+          <span class="hidden md:inline">Produk</span>
+        </button>
+        <button id="btnOpenReport" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-primary-50 hover:text-primary-600 active:scale-95 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-chart-line"></i>
+          <span class="hidden md:inline">Laporan</span>
+        </button>
+        <button id="btnLogout" title="Kunci / Keluar" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 active:scale-95 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span class="hidden sm:inline">Keluar</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT: SPLIT SCREEN -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+      <!-- ===================================== -->
+      <!-- PANEL KIRI: KATALOG PRODUK -->
+      <!-- ===================================== -->
+      <section class="flex-1 flex flex-col overflow-hidden bg-surface">
+
+        <!-- Search & Filter Bar -->
+        <div class="p-4 bg-white border-b border-slate-200/80 space-y-3 shrink-0">
+          <div class="flex items-center gap-2.5">
+            <div class="relative flex-1">
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+              <input
+                type="text"
+                id="searchProductInput"
+                placeholder="Cari nama produk atau kode (contoh: kopi, PRD-001)..."
+                class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-slate-100 border border-transparent focus:bg-white focus:border-primary-500 focus:ring-4 focus:ring-blue-500/10 outline-none text-sm transition"
+              />
+              <button id="clearSearchBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <!-- Toggle Grid / List -->
+            <div class="flex bg-slate-100 p-1 rounded-xl shrink-0">
+              <button id="viewGridBtn" title="Tampilan Grid" class="w-9 h-8 rounded-lg bg-white text-primary-600 shadow-sm transition flex items-center justify-center text-sm">
+                <i class="fa-solid fa-grip"></i>
+              </button>
+              <button id="viewListBtn" title="Tampilan List" class="w-9 h-8 rounded-lg text-slate-500 hover:text-slate-800 transition flex items-center justify-center text-sm">
+                <i class="fa-solid fa-list"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter Kategori Pills -->
+          <div id="categoryFilterBar" class="flex items-center gap-2 overflow-x-auto custom-scroll pb-1">
+            <!-- Diisi dinamis oleh JS -->
+            <button data-cat="Semua" class="cat-pill px-4 py-1.5 rounded-full text-xs font-semibold bg-primary-600 text-white shadow-sm shrink-0 transition">
+              Semua
+            </button>
+          </div>
+        </div>
+
+        <!-- Area Daftar Produk -->
+        <div class="flex-1 overflow-y-auto custom-scroll p-4">
+          <div id="productContainer" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3.5">
+            <!-- Kartu produk dirender dinamis oleh JS -->
+          </div>
+
+          <!-- Empty State Produk -->
+          <div id="emptyProductState" class="hidden h-64 flex flex-col items-center justify-center text-slate-400">
+            <i class="fa-solid fa-box-open text-4xl mb-3 opacity-50"></i>
+            <p class="text-sm font-medium">Produk tidak ditemukan</p>
+            <p class="text-xs mt-1">Coba kata kunci atau kategori lain</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- PANEL KANAN: KERANJANG BELANJA (CART) -->
+      <!-- ===================================== -->
+      <aside class="w-full lg:w-[390px] xl:w-[420px] bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col shrink-0 h-[44vh] lg:h-auto shadow-lg lg:shadow-none">
+
+        <!-- Header Keranjang -->
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-basket-shopping text-primary-600"></i>
+            <h2 class="font-bold text-slate-900 text-sm">Pesanan Aktif</h2>
+            <span id="cartCountBadge" class="px-2 py-0.5 rounded-full bg-primary-50 text-primary-600 text-xs font-bold">0 item</span>
+          </div>
+          <button id="clearCartBtn" class="text-xs font-semibold text-rose-500 hover:text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg transition flex items-center gap-1">
+            <i class="fa-regular fa-trash-can"></i>
+            Hapus
+          </button>
+        </div>
+
+        <!-- Daftar Item Keranjang -->
+        <div id="cartItemsContainer" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5">
+          <!-- Item keranjang dirender dinamis oleh JS -->
+          <div id="emptyCartState" class="h-full flex flex-col items-center justify-center text-slate-400 py-8">
+            <div class="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mb-3">
+              <i class="fa-solid fa-cart-plus text-xl text-slate-300"></i>
+            </div>
+            <p class="text-sm font-medium text-slate-500">Keranjang masih kosong</p>
+            <p class="text-xs mt-0.5">Klik produk di sebelah kiri untuk menambahkan</p>
+          </div>
+        </div>
+
+        <!-- Footer Ringkasan & Tombol Bayar -->
+        <div class="p-4 border-t border-slate-200 bg-slate-50/70 space-y-3 shrink-0">
+          <div class="space-y-1.5 text-sm">
+            <div class="flex justify-between text-slate-600">
+              <span>Subtotal</span>
+              <span id="cartSubtotal" class="font-semibold text-slate-800">Rp 0</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-600">
+              <label for="discountInput" class="flex items-center gap-1.5">
+                <span>Diskon (Rp)</span>
+              </label>
+              <input
+                type="number"
+                id="discountInput"
+                min="0"
+                value="0"
+                class="w-32 text-right px-2.5 py-1 rounded-lg bg-white border border-slate-200 focus:border-primary-500 focus:ring-2 focus:ring-blue-500/10 outline-none text-sm font-semibold text-slate-800"
+              />
+            </div>
+            <div class="pt-2 border-t border-dashed border-slate-300 flex justify-between items-baseline">
+              <span class="font-bold text-slate-800">Total Tagihan</span>
+              <span id="cartTotal" class="text-xl font-extrabold text-primary-600">Rp 0</span>
+            </div>
+          </div>
+
+          <button
+            id="btnPayNow"
+            disabled
+            class="w-full py-3.5 rounded-2xl bg-primary-600 hover:bg-primary-700 disabled:bg-slate-300 disabled:cursor-not-allowed active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-blue-500/25 disabled:shadow-none transition flex items-center justify-center gap-2"
+          >
+            <i class="fa-solid fa-wallet"></i>
+            <span>Proses Pembayaran</span>
+          </button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: CHECKOUT & PEMBAYARAN -->
+  <!-- ========================================================= -->
+  <div id="checkoutModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden modal-pop">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Pembayaran</h3>
+        <button data-close="checkoutModal" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <!-- Total Banner -->
+        <div class="bg-primary-50 border border-primary-100 rounded-2xl p-4 text-center">
+          <p class="text-xs font-medium text-primary-600 uppercase tracking-wide">Total yang harus dibayar</p>
+          <p id="checkoutTotalDisplay" class="text-3xl font-extrabold text-primary-700 mt-1">Rp 0</p>
+        </div>
+
+        <!-- Metode Pembayaran -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-2">Metode Pembayaran</label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" data-method="Tunai" class="payment-method-btn py-3 rounded-xl border-2 border-primary-600 bg-primary-50 text-primary-700 font-bold text-sm flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-money-bill-wave"></i>
+              Tunai
+            </button>
+            <button type="button" data-method="QRIS" class="payment-method-btn py-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-bold text-sm flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-qrcode"></i>
+              QRIS
+            </button>
+          </div>
+        </div>
+
+        <!-- Input Tunai -->
+        <div id="cashPaymentSection" class="space-y-3">
+          <div>
+            <label for="cashReceivedInput" class="block text-xs font-semibold text-slate-500 uppercase mb-1.5">Nominal Uang Diterima</label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-slate-400">Rp</span>
+              <input
+                type="number"
+                id="cashReceivedInput"
+                min="0"
+                placeholder="0"
+                class="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-300 focus:border-primary-600 focus:ring-4 focus:ring-blue-500/10 outline-none text-lg font-bold text-slate-900"
+              />
+            </div>
+          </div>
+
+          <!-- Tombol Nominal Cepat -->
+          <div id="quickCashButtons" class="grid grid-cols-4 gap-2">
+            <!-- Diisi dinamis oleh JS: Uang Pas, 20rb, 50rb, 100rb -->
+          </div>
+
+          <!-- Kembalian -->
+          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
+            <span class="text-sm font-medium text-slate-600">Kembalian</span>
+            <span id="checkoutChangeDisplay" class="text-lg font-extrabold text-emerald-600">Rp 0</span>
+          </div>
+        </div>
+
+        <!-- Info QRIS -->
+        <div id="qrisPaymentSection" class="hidden text-center bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-4">
+          <i class="fa-solid fa-qrcode text-5xl text-slate-700 mb-2"></i>
+          <p class="text-xs text-slate-600 font-medium">Pastikan pelanggan sudah menyelesaikan pembayaran QRIS sesuai total tagihan.</p>
+        </div>
+
+        <button
+          type="button"
+          id="btnConfirmCheckout"
+          class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2"
+        >
+          <i class="fa-solid fa-check-circle"></i>
+          <span>Selesaikan & Cetak Struk</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: PRATINJAU & CETAK STRUK -->
+  <!-- ========================================================= -->
+  <div id="receiptModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden modal-pop flex flex-col max-h-[92vh]">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-circle-check text-emerald-500"></i>
+          <h3 class="font-bold text-slate-900 text-sm">Transaksi Berhasil</h3>
+        </div>
+        <button data-close="receiptModal" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Area Struk yang Dicetak -->
+      <div class="p-4 overflow-y-auto custom-scroll bg-slate-100 flex justify-center">
+        <div id="printArea" class="bg-white w-full max-w-[260px] p-4 shadow-sm border border-slate-200 font-mono text-[11px] leading-relaxed text-slate-900">
+          <!-- Konten struk dirender oleh JS -->
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-slate-100 bg-white space-y-2 shrink-0">
+        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+          <span>Ukuran Kertas:</span>
+          <div class="flex gap-1.5">
+            <button type="button" data-paper="58mm" class="paper-size-btn px-2.5 py-1 rounded-lg bg-primary-600 text-white font-semibold">58mm</button>
+            <button type="button" data-paper="80mm" class="paper-size-btn px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-semibold">80mm</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnCopyReceiptText" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+            <i class="fa-regular fa-copy"></i>
+            Salin Teks
+          </button>
+          <button id="btnPrintReceipt" class="py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-semibold text-xs transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-print"></i>
+            Cetak Struk
+          </button>
+        </div>
+        <button data-close="receiptModal" class="w-full py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-semibold text-xs transition">
+          Transaksi Baru
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: MANAJEMEN PRODUK (CRUD) -->
+  <!-- ========================================================= -->
+  <div id="productModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-4xl rounded-3xl shadow-2xl overflow-hidden modal-pop flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Manajemen Produk & Stok</h3>
+          <p class="text-xs text-slate-500">Tambah, ubah harga, atau atur stok langsung ke Google Sheets</p>
+        </div>
+        <button data-close="productModal" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto custom-scroll p-6 grid grid-cols-1 md:grid-cols-12 gap-6">
+        <!-- Form Tambah / Edit Produk -->
+        <form id="productForm" class="md:col-span-4 space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80 h-fit">
+          <h4 id="productFormTitle" class="font-bold text-sm text-slate-800 mb-1">Tambah Produk Baru</h4>
+          <input type="hidden" id="prodId" />
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Produk *</label>
+            <input type="text" id="prodName" required placeholder="Contoh: Es Kopi Susu" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:border-primary-500 outline-none" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+              <input type="text" id="prodCategory" list="categorySuggestions" placeholder="Minuman" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:border-primary-500 outline-none" />
+              <datalist id="categorySuggestions">
+                <option value="Minuman"></option>
+                <option value="Makanan"></option>
+                <option value="Snack"></option>
+                <option value="Umum"></option>
+              </datalist>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Satuan</label>
+              <input type="text" id="prodUnit" value="Pcs" placeholder="Cup / Porsi" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:border-primary-500 outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Harga (Rp) *</label>
+              <input type="number" id="prodPrice" required min="0" placeholder="15000" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:border-primary-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Stok *</label>
+              <input type="number" id="prodStock" required min="0" placeholder="50" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:border-primary-500 outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">URL Gambar (Opsional)</label>
+            <input type="url" id="prodImage" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:border-primary-500 outline-none" />
+          </div>
+
+          <div class="pt-2 flex gap-2">
+            <button type="submit" id="btnSaveProduct" class="flex-1 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold transition">
+              Simpan Produk
+            </button>
+            <button type="button" id="btnResetProductForm" class="px-3 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold transition">
+              Batal
+            </button>
+          </div>
+        </form>
+
+        <!-- Tabel Daftar Produk -->
+        <div class="md:col-span-8 overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs text-slate-500 uppercase">
+                <th class="py-2.5 px-2">Produk</th>
+                <th class="py-2.5 px-2">Kategori</th>
+                <th class="py-2.5 px-2 text-right">Harga</th>
+                <th class="py-2.5 px-2 text-center">Stok</th>
+                <th class="py-2.5 px-2 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="productTableBody" class="divide-y divide-slate-100">
+              <!-- Diisi dinamis oleh JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 4: LAPORAN HARIAN -->
+  <!-- ========================================================= -->
+  <div id="reportModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden modal-pop flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Laporan Penjualan Harian</h3>
+          <p class="text-xs text-slate-500">Rekap transaksi langsung dari tab Transaksi</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="date" id="reportDateInput" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 outline-none focus:border-primary-500" />
+          <button data-close="reportModal" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-6 overflow-y-auto custom-scroll space-y-5">
+        <!-- Kartu Ringkasan -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-primary-50 border border-primary-100 rounded-2xl p-3.5">
+            <p class="text-[11px] font-semibold text-primary-600">Total Penjualan</p>
+            <p id="repTotalSales" class="text-lg font-extrabold text-primary-700 mt-1">Rp 0</p>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
+            <p class="text-[11px] font-semibold text-slate-500">Jml Transaksi</p>
+            <p id="repTrxCount" class="text-lg font-extrabold text-slate-800 mt-1">0</p>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-3.5">
+            <p class="text-[11px] font-semibold text-emerald-600">Tunai</p>
+            <p id="repTotalCash" class="text-lg font-extrabold text-emerald-700 mt-1">Rp 0</p>
+          </div>
+          <div class="bg-violet-50 border border-violet-100 rounded-2xl p-3.5">
+            <p class="text-[11px] font-semibold text-violet-600">QRIS</p>
+            <p id="repTotalQris" class="text-lg font-extrabold text-violet-700 mt-1">Rp 0</p>
+          </div>
+        </div>
+
+        <!-- Daftar Transaksi -->
+        <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead class="bg-slate-50">
+              <tr class="text-xs text-slate-500 uppercase border-b border-slate-200">
+                <th class="py-2.5 px-3">No. Nota</th>
+                <th class="py-2.5 px-3">Waktu</th>
+                <th class="py-2.5 px-3">Metode</th>
+                <th class="py-2.5 px-3 text-right">Total</th>
+                <th class="py-2.5 px-3 text-center">Struk</th>
+              </tr>
+            </thead>
+            <tbody id="reportTableBody" class="divide-y divide-slate-100">
+              <tr>
+                <td colspan="5" class="py-8 text-center text-xs text-slate-400">Memuat laporan...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logika Aplikasi (Langkah 4) -->
+  <script src="app.js"></script>
+</body>
+</html>
