@@ -1,0 +1,25 @@
+{
+  "name": "POS Kasir Online",
+  "short_name": "POS Kasir",
+  "description": "Aplikasi Kasir Online berbasis Google Sheets",
+  "start_url": "/pos-kasir/",
+  "scope": "/pos-kasir/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F8FAFC",
+  "theme_color": "#2563EB",
+  "icons": [
+    {
+      "src": "/pos-kasir/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/pos-kasir/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
